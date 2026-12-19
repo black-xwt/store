@@ -1,0 +1,48 @@
+# ============================================================
+# Render Blueprint — Foxe Store (static site)
+# Plain HTML/CSS/JS: no build step, no server, no database.
+# IMPORTANT: the repo root must be THIS folder (the one that
+# contains index.html), so the publish path is ".".
+# ============================================================
+services:
+  - type: web
+    name: foxe-store
+    runtime: static
+    staticPublishPath: .
+    pullRequestPreviewsEnabled: false
+    headers:
+      # --- security basics ---
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: X-Frame-Options
+        value: SAMEORIGIN
+      - path: /*
+        name: Permissions-Policy
+        value: geolocation=(), microphone=(), camera=()
+      # --- caching ---
+      # HTML and the service worker must never be cached hard,
+      # otherwise a new deploy would not reach returning visitors.
+      - path: /index.html
+        name: Cache-Control
+        value: public, max-age=0, must-revalidate
+      - path: /sw.js
+        name: Cache-Control
+        value: public, max-age=0, must-revalidate
+      - path: /manifest.json
+        name: Cache-Control
+        value: public, max-age=0, must-revalidate
+      # Assets are short-cached: fresh enough, still fast.
+      - path: /css/*
+        name: Cache-Control
+        value: public, max-age=600
+      - path: /js/*
+        name: Cache-Control
+        value: public, max-age=600
+      - path: /icons/*
+        name: Cache-Control
+        value: public, max-age=86400

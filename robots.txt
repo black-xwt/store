@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /test.html
+
+# Hash-routed single-page app: every page lives under /#/...
+# so there is nothing else to crawl here.

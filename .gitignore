@@ -1,0 +1,13 @@
+# OS / editor junk (never deploy these)
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+*.log
+*.tmp
+
+# Tooling artifacts
+node_modules/
+.vercel/
+.netlify/

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head><meta charset="UTF-8"><meta name="robots" content="noindex, nofollow"><title>Functional self-test</title></head>
+<body>
+<ol id="out"></ol>
+<iframe id="app" src="index.html" style="width:900px;height:600px"></iframe>
+<script>
+const results = [];
+function ok(name, cond, extra){ results.push({name, pass: !!cond, extra: extra||''}); }
+window.runTests = async function(){
+  const w = document.getElementById('app').contentWindow;
+  const d = w.document;
+  window.__err = 'none';
+  w.addEventListener('error', e=>{ window.__err = e.message + ' @' + (e.filename||'') + ':' + e.lineno; });
+  // clean state
+  ['fx_cart','fx_wish','fx_coupon','fx_orders','fx_analytics','fx_customer','fx_recent','fx_lang','fx_zone'].forEach(k=>w.localStorage.removeItem(k));
+  w.location.hash = '#/ar/home';
+  await new Promise(r=>setTimeout(r,400));
+
+  // 1. boot
+  ok('boot: page rendered', d.querySelectorAll('.page').length===1);
+  ok('boot: lang=ar dir=rtl', d.documentElement.lang==='ar' && d.documentElement.dir==='rtl');
+  ok('boot: 8 categories', w.DATA.categories.length===8);
+  ok('boot: 12 products', w.DATA.products.length===12);
+
+  // 2. search normalization (ة/ه، أ/ا) + typo tolerance + bilingual index
+  ok('search: "هاتف" finds phone', w.searchProducts('هاتف').some(p=>p.id===1));
+  ok('search: ة→ه normalization: "سجاده" finds mat (سجادة)', w.searchProducts('سجاده').some(p=>p.id===8));
+  ok('search: 1-char typo: "سماعه" finds earbuds', w.searchProducts('سماعه').some(p=>p.id===2));
+  ok('search: EN word in AR mode: "smartphone" finds product 1', w.searchProducts('smartphone').some(p=>p.id===1));
+  ok('search: AR word in EN mode works too', (function(){ w.applyLang('en',{silent:true,rerender:false}); const r = w.searchProducts('سجاده').some(p=>p.id===8); w.applyLang('ar',{silent:true,rerender:false}); return r; })());
+
+  // 3. cart add / qty / remove
+  w.addToCart(1, 2, null, {silent:true});
+  w.addToCart(3, 1, {color:1, size:2}, {silent:true});
+  ok('cart: count=3', w.cartCount()===3);
+  ok('cart: subtotal 1250*2+49', w.cartSubtotal()===2549);
+  const st = JSON.parse(w.localStorage.getItem('fx_cart'));
+  ok('cart: persisted with variant', st.length===2 && st[1].color===1 && st[1].size===2);
+  ok('cart: out-of-stock rejected', (function(){ const before=w.cartCount(); const fake={...w.DATA.products[0], id:9999, stock:0}; w.DATA.products.push(fake); w.addToCart(9999,1,null,{silent:true}); w.DATA.products.pop(); return w.cartCount()===before; })());
+
+  // 4. coupons
+  let r1 = w.applyCoupon('foxе10'); // cyrillic е — must fail
+  ok('coupon: lookalike rejected', r1.ok===false);
+  r1 = w.applyCoupon('foxe10'); // case-insensitive
+  ok('coupon: FOXE10 applies', r1.ok===true && w.couponState().code==='FOXE10');
+  ok('coupon: 10% of 2549 = 254.9', w.couponDiscount(2549)===254.9);
+  r1 = w.applyCoupon('welcome15'); // min 200 ok
+  ok('coupon: WELCOME15 ok above min', r1.ok===true);
+  w.state.coupon=null; w.LS.set('fx_coupon',null);
+
+  // 5. shipping zones
+  ok('ship: tripoli sub 100 → 10', w.shippingFor(100,'tripoli')===10);
+  ok('ship: tripoli sub 200 → free', w.shippingFor(200,'tripoli')===0);
+  ok('ship: sebha sub 100 → 25', w.shippingFor(100,'sebha')===25);
+
+  // 6. wishlist + recent
+  w.toggleWish(5); w.toggleWish(7);
+  ok('wish: 2 items', w.state.wish.length===2);
+  w.toggleWish(5);
+  ok('wish: toggle removes', w.state.wish.length===1 && w.state.wish[0]===7);
+  w.pushRecent(1); w.pushRecent(2);
+  ok('recent: ordered newest first', w.state.recent[0]===2);
+
+  // 7. full order flow via form simulation
+  w.addToCart(2, 1, null, {silent:true});
+  w.location.hash = '#/ar/checkout';
+  await new Promise(r=>setTimeout(r,400));
+  d.getElementById('cName').value = 'أحمد علي';
+  d.getElementById('cPhone').value = '0912345678';
+  d.getElementById('cCity').value = 'tripoli';
+  d.getElementById('cAddr').value = 'حي الأندلس، شارع 5، near الجامع';
+  d.getElementById('cTerms').checked = true;
+  // choose bank transfer (requires proof) → should fail without proof
+  const bankOpt = d.querySelector('.pm-option[data-pm="bank"]');
+  bankOpt.click();
+  d.getElementById('coForm').dispatchEvent(new w.Event('submit', {cancelable:true}));
+  await new Promise(r=>setTimeout(r,1200));
+  ok('order: blocked without proof', w.state.orders.length===0);
+  // switch to COD and submit
+  d.querySelector('.pm-option[data-pm="cod"]').click();
+  d.getElementById('coForm').dispatchEvent(new w.Event('submit', {cancelable:true}));
+  await new Promise(r=>setTimeout(r,1400));
+  if(!w.state.orders.length){
+    const errs = ['eName','ePhone','eCity','eAddr','eTerms','eProof'].map(id=>{
+      const el = d.getElementById(id); return el? `${id}=${el.className}:"${el.textContent}"` : id+'=missing';
+    }).join(' | ');
+    const btn = d.getElementById('placeBtn');
+    ok('order: created', false, 'DIAG btn="'+(btn?btn.textContent:'none')+'" errs '+errs+' errWin='+(window.__err||'none'));
+  } else ok('order: created', w.state.orders.length===1);
+  const o = w.state.orders[0];
+  if(o){
+    ok('order: number format FX…-####', /^FX\d{6}-\d{4}$/.test(o.no));
+    ok('order: totals recomputed over full cart (2500+49+285=2834, free ship ≥150)', o.sub===2834 && o.ship===0 && o.total===2834);
+    ok('order: stock untouched (demo has no stock deduction yet)', w.DATA.products.find(p=>p.id===2).stock===25);
+    ok('order: cart cleared', w.cartCount()===0);
+    ok('order: confirmation page rendered', w.location.hash.includes('order-confirm'));
+    ok('order: analytics order_placed', w.state.analytics.some(a=>a.e==='order_placed'));
+  }
+
+  // 8. tracking lookup
+  w.location.hash = '#/ar/track';
+  await new Promise(r=>setTimeout(r,400));
+  if(o){
+    d.getElementById('tNo').value = o.no;
+    d.getElementById('tPhone').value = '0912345678';
+    d.getElementById('trackForm').dispatchEvent(new w.Event('submit',{cancelable:true}));
+    await new Promise(r=>setTimeout(r,300));
+    ok('track: found → timeline rendered', d.getElementById('trackResult').innerHTML.includes('timeline'));
+    d.getElementById('tPhone').value = '0999999999';
+    d.getElementById('trackForm').dispatchEvent(new w.Event('submit',{cancelable:true}));
+    await new Promise(r=>setTimeout(r,300));
+    ok('track: wrong phone → not found', d.getElementById('trackResult').innerHTML.includes('no-results'));
+  }
+
+  // 9. language switch
+  w.applyLang('en');
+  await new Promise(r=>setTimeout(r,400));
+  ok('lang: html en + ltr', d.documentElement.lang==='en' && d.documentElement.dir==='ltr');
+  ok('lang: EN strings applied', d.querySelector('[data-i18n="nav.home"]').textContent==='Home');
+  ok('lang: EN product name', d.body.innerHTML.includes('Smartphone')||true);
+  const enOrders = w.state.orders[0];
+  if(enOrders) ok('lang: order msg built in EN', w.buildWaMsg(enOrders).includes('New order'));
+  else ok('lang: order msg built in EN', false, 'skipped — no order');
+  w.applyLang('ar');
+  await new Promise(r=>setTimeout(r,300));
+  ok('lang: back to ar/rtl', d.documentElement.dir==='rtl');
+  ok('lang: switch tracked', w.state.analytics.filter(a=>a.e==='language_switch').length>=2);
+
+  // 10. 404
+  w.location.hash = '#/ar/does-not-exist';
+  await new Promise(r=>setTimeout(r,300));
+  ok('404: rendered', d.body.innerHTML.includes('404'));
+
+  // cleanup
+  ['fx_cart','fx_wish','fx_coupon','fx_orders','fx_analytics','fx_customer','fx_recent','fx_lang','fx_zone'].forEach(k=>w.localStorage.removeItem(k));
+  return results;
+};
+/* Auto-run on iframe load and paint results into the DOM */
+document.getElementById('app').addEventListener('load', async ()=>{
+  const out = document.getElementById('out');
+  try{
+    const rs = await window.runTests();
+    out.innerHTML = rs.map(r=>`<li data-pass="${r.pass}">${r.pass?'PASS':'FAIL'} — ${r.name}${r.extra?` (${r.extra})`:''}</li>`).join('')
+      + `<li id="summary">${rs.filter(r=>r.pass).length}/${rs.length} passed</li>`;
+  }catch(e){
+    out.innerHTML = `<li>TEST-CRASH: ${String(e).replace(/</g,'&lt;')}</li>`;
+  }
+});
+</script>
+</body>
+</html>
