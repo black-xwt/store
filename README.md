@@ -109,9 +109,12 @@ settings: {
 
 | المنصة | الطريقة |
 |--------|---------|
+| **Render** | مستودع GitHub → Render → New → Static Site → Publish Directory: `.` (أو Blueprint يقرأ `render.yaml` تلقائياً) — التفاصيل في `DEPLOY-RENDER.md` |
 | **Netlify Drop** | اسحب مجلد `foxestore` كاملاً إلى app.netlify.com/drop — رابط مباشر خلال ثوانٍ |
 | **Vercel** | `npx vercel` من داخل المجلد |
 | **GitHub Pages** | ارفع المجلد لمستودع → Settings → Pages → اختر الفرع |
+
+> ملف `render.yaml` مضبوط مسبقاً: نشر ثابت بلا Build، هيدرات أمان وكاش (HTML و`sw.js` دائماً طازجان).
 
 ---
 
