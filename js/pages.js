@@ -779,7 +779,9 @@ Pages._404 = function(){
   return wrap;
 };
 
-/* ================= SEARCH PAGE ================= */
+/* ================= SEARCH / CATALOG ================= */
+Pages.categories = ()=> catalogPage({mode:'all'});
+Pages.category   = ()=> catalogPage({mode:'category'});
 Pages.search = ()=> catalogPage({mode:'search'});
 
 /* ================= afterRender wiring ================= */

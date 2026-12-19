@@ -267,6 +267,26 @@ $('#modalOverlay')?.addEventListener('click', e=>{ if(e.target===e.currentTarget
 
 /* ---------- Static chrome (footer links, mega menu, WA float, announcement) ---------- */
 window.renderStaticChrome = function(){
+  // Mobile drawer nav (rendered here so it follows the current language)
+  const dn = $('#drawerNav');
+  if(dn){
+    dn.innerHTML = `
+      <a href="#" data-route="home">🏠 ${esc(t('nav.home'))}</a>
+      <a href="#" data-route="categories">🗂️ ${esc(t('nav.categories'))}</a>
+      <a href="#" data-route="track">📦 ${esc(t('nav.track'))}</a>
+      <a href="#" data-route="about">🦊 ${esc(t('nav.about'))}</a>
+      <a href="#" data-route="contact">💬 ${esc(t('nav.contact'))}</a>
+      <div class="d-sep"></div>
+      <a href="#" data-route="wishlist">❤️ ${esc(t('nav.wishlist'))}</a>
+      <a href="#" data-route="cart">🛒 ${esc(t('nav.cart'))}</a>
+      <a href="#" data-route="faq">❓ ${esc(t('f.faq.title'))}</a>
+      <div class="d-sep"></div>
+      <div class="d-label">${esc(t('nav.categories'))}</div>
+      ${DATA.categories.map(c=>`<a href="#" data-cat-link="${esc(c.id)}"><span>${c.ico}</span> ${esc(P(c,'name'))}</a>`).join('')}`;
+    dn.querySelectorAll('[data-cat-link]').forEach(a=> a.addEventListener('click', e=>{
+      e.preventDefault(); closeDrawers(); Router.goCat(a.dataset.catLink);
+    }));
+  }
   // Mega menu
   const mega = $('#megaMenu');
   if(mega) mega.innerHTML = DATA.categories.map(c=>`
@@ -423,10 +443,17 @@ window.Router = {
       const qs = Object.keys(r.params||{}).length ? '?'+new URLSearchParams(r.params).toString() : '';
       history.replaceState(null,'',`#/${LANG}/${r.page}${r.param?'/'+r.param:''}${qs}`);
     }
-    // Fresh navigation (not a filter re-render): reset catalog filter state
-    if(this._freshNav){
+    // Fresh navigation = explicit Router.go() OR the path part of the hash changed
+    // (banner buttons and breadcrumbs change location.hash directly)
+    const pathKey = (location.hash||'').split('?')[0];
+    const fresh = this._freshNav || pathKey !== this._lastPath;
+    if(fresh){
+      this._lastPath = pathKey;
       Object.assign(catalogFilter, {avail:'all', rate:0, min:null, max:null, sort:'new'});
       catalogFilter.cats = (r.page==='category' && r.param) ? new Set([r.param]) : new Set();
+      // Banner links like #/{LANG}/categories?sort=discount
+      const qsSort = r.params && r.params.sort;
+      if(qsSort && ['new','priceAsc','priceDesc','rating','discount'].includes(qsSort)) catalogFilter.sort = qsSort;
       this._freshNav = false;
     }
     $$('.page').forEach(p=>p.remove());
@@ -449,6 +476,15 @@ window.Router = {
     Pages.afterRender && Pages.afterRender(r);
   }
 };
+
+/* ---------- Route links: header nav, logo, wishlist icon, footer logo, cookie link ---------- */
+document.addEventListener('click', e=>{
+  const a = e.target.closest && e.target.closest('[data-route]');
+  if(!a) return;
+  e.preventDefault();
+  closeDrawers();
+  Router.go(Router.langPath(a.getAttribute('data-route')));
+});
 
 /* ---------- Schema.org + hreflang ---------- */
 function updateSchema(r){

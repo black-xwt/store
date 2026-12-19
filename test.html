@@ -132,6 +132,65 @@ window.runTests = async function(){
   await new Promise(r=>setTimeout(r,300));
   ok('404: rendered', d.body.innerHTML.includes('404'));
 
+  // 11. real DOM click navigation (header tabs, logo, wishlist, drawer, tiles, product tabs)
+  w.location.hash = '#/ar/home';
+  await new Promise(r=>setTimeout(r,400));
+  const clickRoute = async (label) => {
+    const a = [...d.querySelectorAll('.nav-link')].find(x=>x.getAttribute('data-route')===label);
+    a.click(); await new Promise(r=>setTimeout(r,400));
+  };
+  await clickRoute('categories');
+  ok('click: nav "الأقسام" → catalog page with grid', w.location.hash==='#/ar/categories' && d.querySelectorAll('#catGrid .p-card').length>0, w.location.hash);
+  await clickRoute('track');
+  ok('click: nav "تتبع طلبك" → track form', w.location.hash==='#/ar/track' && !!d.getElementById('trackForm'), w.location.hash);
+  await clickRoute('about');
+  ok('click: nav "من نحن" → about page', w.location.hash==='#/ar/about' && !!d.querySelector('.static-body'), w.location.hash);
+  await clickRoute('contact');
+  ok('click: nav "تواصل معنا" → contact form', w.location.hash==='#/ar/contact' && !!d.getElementById('contactForm'), w.location.hash);
+  d.getElementById('wishBtn').click();
+  await new Promise(r=>setTimeout(r,400));
+  ok('click: header wishlist icon → wishlist page', w.location.hash==='#/ar/wishlist', w.location.hash);
+  d.querySelector('.logo[data-route="home"]').click();
+  await new Promise(r=>setTimeout(r,400));
+  ok('click: logo → home', w.location.hash==='#/ar/home', w.location.hash);
+  d.querySelector('.cat-tile').click();
+  await new Promise(r=>setTimeout(r,400));
+  const catSlug = w.location.hash.split('/').pop();
+  const shownCats = [...d.querySelectorAll('#catGrid .p-cat')].map(x=>x.textContent.trim());
+  const expCatName = w.P(w.DATA.categories.find(c=>c.id===catSlug),'name');
+  ok('click: category tile → category page filtered to it', /^#\/ar\/category\//.test(w.location.hash) && d.querySelectorAll('#catGrid .p-card').length>0 && shownCats.every(n=>n===expCatName), w.location.hash);
+  const dn = d.getElementById('drawerNav');
+  ok('drawer: populated (nav links + 8 categories)', dn.querySelectorAll('a[data-route]').length>=8 && dn.querySelectorAll('a[data-cat-link]').length===8);
+  dn.querySelector('a[data-route="track"]').click();
+  await new Promise(r=>setTimeout(r,400));
+  ok('click: drawer link → track page', w.location.hash==='#/ar/track', w.location.hash);
+  w.location.hash = '#/ar/product/1';
+  await new Promise(r=>setTimeout(r,400));
+  d.querySelector('.tab-btn[data-tab="specs"]').click();
+  ok('click: product tab "المواصفات" switches panel', d.getElementById('tp-specs').classList.contains('active') && !d.getElementById('tp-desc').classList.contains('active'));
+  w.location.hash = '#/ar/categories?sort=discount';
+  await new Promise(r=>setTimeout(r,400));
+  ok('route: ?sort=discount preselects discount sorting', d.getElementById('sortSel')?.value==='discount');
+  w.location.hash = '#/ar/product/1';
+  await new Promise(r=>setTimeout(r,400));
+  ok('click: breadcrumb link navigates (native hash)', d.querySelector('.crumbs a')?.getAttribute('href')==='#/ar/home');
+  // menu links from mega menu (inline onclick)
+  d.querySelector('#megaMenu a')?.click();
+  await new Promise(r=>setTimeout(r,400));
+  ok('click: mega menu item → category page', /^#\/ar\/category\//.test(w.location.hash), w.location.hash);
+  // footer quick link
+  const fq = [...d.querySelectorAll('#footQuick a')].find(a=>a.textContent.trim()===w.t('nav.track'));
+  fq?.click();
+  await new Promise(r=>setTimeout(r,400));
+  ok('click: footer link → track page', w.location.hash==='#/ar/track', w.location.hash);
+  // "view all" link on home section
+  w.location.hash = '#/ar/home';
+  await new Promise(r=>setTimeout(r,400));
+  const more = d.querySelector('a.more-link');
+  more?.click();
+  await new Promise(r=>setTimeout(r,400));
+  ok('click: "view all" link → catalog', w.location.hash==='#/ar/categories', w.location.hash);
+
   // cleanup
   ['fx_cart','fx_wish','fx_coupon','fx_orders','fx_analytics','fx_customer','fx_recent','fx_lang','fx_zone'].forEach(k=>w.localStorage.removeItem(k));
   return results;
