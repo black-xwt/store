@@ -178,6 +178,7 @@ window.openDrawer = function(id){
   closeDrawers();
   const d = $('#'+id), ov = $('#'+(id==='cartDrawer'?'cartOverlay':'drawerOverlay'));
   openDrawerEl = {d, ov};
+  clearTimeout(ov._hideT);          // cancel a pending hide from a previous closeDrawers()
   ov.hidden = false; requestAnimationFrame(()=>ov.classList.add('show'));
   d.classList.add('show'); d.setAttribute('aria-hidden','false');
   document.body.style.overflow='hidden';
@@ -186,7 +187,7 @@ window.openDrawer = function(id){
 };
 window.closeDrawers = function(){
   $$('.drawer').forEach(d=>{ d.classList.remove('show'); d.setAttribute('aria-hidden','true'); });
-  $$('.drawer-overlay').forEach(o=>{ o.classList.remove('show'); setTimeout(()=>o.hidden=true, 250); });
+  $$('.drawer-overlay').forEach(o=>{ o.classList.remove('show'); clearTimeout(o._hideT); o._hideT = setTimeout(()=>{ if(!o.classList.contains('show')) o.hidden=true; }, 250); });
   document.body.style.overflow=''; openDrawerEl=null;
 };
 $('#drawerOverlay')?.addEventListener('click', closeDrawers);
@@ -399,14 +400,27 @@ function wireSearch(inputId, panelId, isMobile){
     if(e.key==='Enter'){ const q=input.value.trim(); if(q){ Router.goSearch(q); closeSearchPanels(); } }
   });
 }
-window.closeSearchPanels = ()=>{ $$('.search-panel').forEach(p=>p.hidden=true); };
+window.closeSearchPanels = ()=>{ $$('.search-panel').forEach(p=>p.hidden=true); const mr=$('#mSearchResults'), ms=$('#mSearch'); if(mr) mr.hidden=true; if(ms) ms.hidden=true; };
 document.addEventListener('click', e=>{
-  if(!e.target.closest('.search-wrap') && !e.target.closest('#mSearch')) closeSearchPanels();
+  // Ignore clicks on the desktop search box AND on the button that opens the mobile search sheet
+  // (otherwise this same click bubbles here and closes the sheet immediately after opening it)
+  if(!e.target.closest('.search-wrap') && !e.target.closest('#mSearch') && !e.target.closest('#searchBtnM')) closeSearchPanels();
 });
 wireSearch('searchInput','searchPanel');
 wireSearch('searchInputM2','mSearchResults', true);
-$('#searchBtnM')?.addEventListener('click', ()=>{ const m=$('#mSearch'); m.hidden=false; $('#searchInputM2').focus(); });
+$('#searchBtnM')?.addEventListener('click', ()=>{ const m=$('#mSearch'); if(m.hidden){ m.hidden=false; $('#searchInputM2').focus(); }else{ m.hidden=true; } });
 $('#mSearchBack')?.addEventListener('click', ()=>{ $('#mSearch').hidden=true; });
+// Search field inside the mobile drawer: hands over to the full-screen search sheet
+$('#searchInputM')?.addEventListener('focus', ()=>{
+  const q = $('#searchInputM').value.trim();
+  closeDrawers();
+  const m = $('#mSearch'); m.hidden = false;
+  const inp = $('#searchInputM2'); inp.value = q; inp.focus();
+  inp.dispatchEvent(new Event('input', {bubbles:true}));
+});
+$('#searchInputM')?.addEventListener('keydown', e=>{
+  if(e.key==='Enter'){ const q=$('#searchInputM').value.trim(); if(q){ closeDrawers(); Router.goSearch(q); closeSearchPanels(); } }
+});
 
 /* ---------- Router ---------- */
 window.Router = {

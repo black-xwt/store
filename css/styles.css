@@ -35,6 +35,10 @@ html[lang="en"]{--font:var(--font-en);--fs-md:.95rem}
 html[lang="en"] body{letter-spacing:.1px}
 
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+/* CRITICAL: the hidden attribute must always win over component display rules.
+   Without this, .modal-overlay{display:grid} kept an invisible full-screen
+   overlay on top of the page and it swallowed EVERY click. */
+[hidden]{display:none!important}
 html{scroll-behavior:smooth}
 body{font-family:var(--font);background:var(--bg);color:var(--ink);line-height:1.65;-webkit-font-smoothing:antialiased}
 img{max-width:100%;display:block}
@@ -119,13 +123,21 @@ html[dir="ltr"] .search-wrap input{padding-inline:44px 18px}
 .sp-item .sp-name{font-weight:600;font-size:var(--fs-sm);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sp-item .sp-price{color:var(--orange);font-weight:800;font-size:var(--fs-sm)}
 .sp-empty{padding:16px;text-align:center;color:var(--ink-3);font-size:var(--fs-sm)}
+/* Mobile search overlay (full-screen sheet) */
+.m-search{position:fixed;inset:0;z-index:calc(var(--z-drawer) + 5);background:var(--white);display:flex;flex-direction:column}
+.m-search-bar{display:flex;align-items:center;gap:var(--s2);padding:var(--s4);border-block-end:1px solid var(--line)}
+.m-search-bar input{flex:1;min-width:0;padding:11px 16px;border:1.5px solid var(--line);border-radius:var(--r-full);background:var(--bg);font-size:var(--fs-md)}
+.m-search-bar input:focus{border-color:var(--orange);background:var(--white);outline:none}
+.m-search-results{flex:1;overflow-y:auto;padding:var(--s3) var(--s4)}
 
 /* ============ Drawer (mobile menu / mini cart) ============ */
 .drawer-overlay{position:fixed;inset:0;background:rgba(28,27,24,.45);z-index:var(--z-drawer);opacity:0;transition:opacity .25s}
 .drawer-overlay.show{opacity:1}
-.drawer{position:fixed;inset-block:0;inset-inline-end:0;width:min(360px,88vw);background:var(--white);z-index:calc(var(--z-drawer) + 1);box-shadow:var(--sh-3);translate:100% 0;transition:translate .28s ease;display:flex;flex-direction:column}
-html[dir="rtl"] .drawer{inset-inline-end:auto;inset-inline-start:0;translate:-100% 0}
-.drawer.show{translate:0 0!important}
+.drawer{position:fixed;inset-block:0;inset-inline-end:0;width:min(360px,88vw);background:var(--white);z-index:calc(var(--z-drawer) + 1);box-shadow:var(--sh-3);translate:100% 0;visibility:hidden;transition:translate .28s ease,visibility 0s linear .28s;display:flex;flex-direction:column}
+/* RTL: drawer sits on the right (inline-start) and must hide OFF-SCREEN to the right.
+   (+100% = physical right; -100% used to park it VISIBLE in the middle of the page and block clicks.) */
+html[dir="rtl"] .drawer{inset-inline-end:auto;inset-inline-start:0;translate:100% 0}
+.drawer.show{translate:0 0!important;visibility:visible;transition:translate .28s ease,visibility 0s}
 .drawer-head{display:flex;align-items:center;justify-content:space-between;padding:var(--s4);border-block-end:1px solid var(--line)}
 .drawer-nav{padding:var(--s3);overflow-y:auto;flex:1}
 .drawer-nav a,.drawer-nav button{display:flex;align-items:center;gap:var(--s3);width:100%;padding:13px 14px;border-radius:var(--r-sm);font-weight:600;font-size:var(--fs-md)}
@@ -469,9 +481,10 @@ html[dir="rtl"] .p-fav{inset-inline-end:auto;inset-inline-start:10px}
 @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(37,211,102,.5)}50%{box-shadow:0 0 0 14px rgba(37,211,102,0)}}
 .cookie-bar{position:fixed;inset-block-end:0;inset-inline:0;background:var(--ink);color:#fff;padding:var(--s3) var(--s4);z-index:calc(var(--z-float) - 1);display:flex;align-items:center;gap:var(--s4);flex-wrap:wrap;justify-content:center;font-size:var(--fs-sm);box-shadow:var(--sh-3)}
 .cookie-bar a{color:var(--yellow);text-decoration:underline;text-underline-offset:3px}
-.toasts{position:fixed;inset-block-end:90px;inset-inline-start:20px;z-index:var(--z-toast);display:grid;gap:10px;max-width:min(360px,90vw)}
-.toast{background:var(--white);border:1px solid var(--line);border-inline-start:4px solid var(--orange);border-radius:var(--r-sm);padding:13px 18px;font-size:var(--fs-sm);font-weight:600;box-shadow:var(--sh-3);translate:120% 0;transition:translate .3s ease;display:flex;align-items:center;gap:10px}
-html[dir="rtl"] .toast{translate:-120% 0}
+.toasts{position:fixed;inset-block-end:90px;inset-inline-start:20px;z-index:var(--z-toast);display:grid;gap:10px;max-width:min(360px,90vw);pointer-events:none}
+/* Hidden toast parks off-screen on the inline-start side: left in LTR (-120%), right in RTL (+120%) */
+.toast{background:var(--white);border:1px solid var(--line);border-inline-start:4px solid var(--orange);border-radius:var(--r-sm);padding:13px 18px;font-size:var(--fs-sm);font-weight:600;box-shadow:var(--sh-3);translate:-120% 0;transition:translate .3s ease;display:flex;align-items:center;gap:10px}
+html[dir="rtl"] .toast{translate:120% 0}
 .toast.show{translate:0 0}
 .toast.ok{border-inline-start-color:var(--ok)}
 .toast.err{border-inline-start-color:var(--err)}
