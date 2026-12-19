@@ -268,8 +268,28 @@ window.runTests = async function(){
   await wait(100);
   ok('cookie: dismiss hides the bar for real', d.getElementById('cookieBar').hidden===true && w.getComputedStyle(d.getElementById('cookieBar')).display==='none');
 
+  // 13. hero slider direction (RTL must translate POSITIVE so next slides stay visible) + small-phone header fit
+  w.location.hash = '#/ar/home'; await wait(500);
+  const sliderEl = d.getElementById('heroSlider'), slidesEl = sliderEl.querySelector('.slides');
+  ok('slider: first slide fills the slider viewport at rest', Math.abs(sliderEl.querySelector('.slide').getBoundingClientRect().left - sliderEl.getBoundingClientRect().left) < 3);
+  sliderEl.querySelector('.next').click();
+  ok('slider RTL: next slide uses positive translate (not pushed off-screen)', parseFloat(slidesEl.style.translate) === 100 && sliderEl.querySelectorAll('.slider-dot button')[1].classList.contains('active'), slidesEl.style.translate);
+  w.applyLang('en'); await wait(500);
+  const sliderEn = d.getElementById('heroSlider');
+  sliderEn.querySelector('.next').click();
+  ok('slider LTR: next slide uses negative translate', parseFloat(sliderEn.querySelector('.slides').style.translate) === -100, sliderEn.querySelector('.slides').style.translate);
+  w.applyLang('ar'); await wait(500);
+
+  const frame0 = document.getElementById('app');
+  frame0.style.width='390px'; await wait(400);
+  const headIn = d.querySelector('.header-inner');
+  const ids = ['menuBtn','searchBtnM','wishBtn','cartBtn','langEn','langAr'];
+  const headerFit = ids.every(id=>{ const el=d.getElementById(id); const r=el.getBoundingClientRect(); const h=d.elementFromPoint(r.left+r.width/2, r.top+r.height/2); return r.width>=30 && r.left>=0 && r.right<=w.innerWidth && h && (h===el||el.contains(h)); });
+  ok('mobile 390: all header icons visible, hittable & no header overflow', w.innerWidth===390 && headIn.scrollWidth<=headIn.clientWidth && headerFit, 'scrollW='+headIn.scrollWidth+' clientW='+headIn.clientWidth);
+  frame0.style.width='1280px'; await wait(300);
+
   // desktop width: nav link is hit-testable (nothing covers the header)
-  const frame = document.getElementById('app');
+  const frame = frame0;
   frame.style.width='1280px'; await wait(250);
   ok('overlay: desktop nav link is hit-testable', hitOK(d.querySelector('.nav-link[data-route="track"]')), hitWhat(d.querySelector('.nav-link[data-route="track"]')));
   frame.style.width='900px'; await wait(150);

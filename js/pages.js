@@ -124,7 +124,10 @@ function initSlider(){
   const slides = s.querySelector('.slides');
   const dots = s.querySelectorAll('.slider-dot button');
   let i = 0, timer = null; const N = dots.length;
-  const go = n=>{ i=(n+N)%N; slides.style.translate = `-${i*100}% 0`; dots.forEach((d,k)=>d.classList.toggle('active',k===i)); };
+  // Direction-aware: LTR slides sit to the right (translate negative),
+  // RTL flex lays them to the LEFT, so advancing needs a POSITIVE translate
+  // (negative used to push every slide off-screen leaving a black box).
+  const go = n=>{ i=(n+N)%N; const pct = i*100 * (LANG==='en' ? -1 : 1); slides.style.translate = `${pct}% 0`; dots.forEach((d,k)=>d.classList.toggle('active',k===i)); };
   const auto = ()=>{ clearInterval(timer); timer = setInterval(()=>go(i+1), DATA.sliderMs); };
   s.querySelector('.next').addEventListener('click', ()=>{go(i+1);auto();});
   s.querySelector('.prev').addEventListener('click', ()=>{go(i-1);auto();});

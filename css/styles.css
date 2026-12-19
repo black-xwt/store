@@ -521,6 +521,11 @@ html[lang="en"] .wa-preview{direction:ltr}
   .mobile-only{display:initial}
 }
 @media (max-width:640px){
+  .header-inner{gap:var(--s2)}
+  .header .logo-text{display:none}          /* keep the fox mark only so all header icons fit on small phones */
+  .header .lang-switch{margin-inline-end:0}
+  .header .icon-btn{width:40px;height:40px}
+  .lang-btn{padding:5px 8px}
   .trust-items{grid-template-columns:repeat(2,1fr)}
   .cat-grid{grid-template-columns:repeat(2,1fr)}
   .prod-grid{grid-template-columns:repeat(2,1fr);gap:var(--s3)}
@@ -543,6 +548,12 @@ html[lang="en"] .wa-preview{direction:ltr}
   .filters{grid-template-columns:1fr}
   .contact-grid{grid-template-columns:1fr}
   .search-panel{position:fixed;inset-block-start:calc(var(--header-h) + 54px);inset-inline:12px}
+}
+@media (max-width:360px){
+  .header-inner{gap:4px}
+  .header .icon-btn{width:36px;height:36px}
+  .lang-btn{padding:5px 6px}
+  .header .logo-mark{font-size:1.3rem}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
