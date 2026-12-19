@@ -9,7 +9,6 @@ services:
     name: foxe-store
     runtime: static
     staticPublishPath: .
-    pullRequestPreviewsEnabled: false
     headers:
       # --- security basics ---
       - path: /*
