@@ -107,6 +107,8 @@ settings: {
 
 ## 🚀 النشر المجاني (لما تجهز)
 
+> **الموقع المنشور حالياً:** https://foxe-store-6owg.onrender.com (Render — Blueprint من `render.yaml`، نشر تلقائي عند كل push على `main`).
+
 | المنصة | الطريقة |
 |--------|---------|
 | **Render** | مستودع GitHub → Render → New → Static Site → Publish Directory: `.` (أو Blueprint يقرأ `render.yaml` تلقائياً) — التفاصيل في `DEPLOY-RENDER.md` |
